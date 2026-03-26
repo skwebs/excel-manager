@@ -1,585 +1,99 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Excel Manager — Vanilla JS</title>
   <!-- SheetJS from CDN — no npm, no build step -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet" />
-  <style>
-    :root {
-      --bg:        #0c0e13;
-      --surface:   #13161f;
-      --surface2:  #1a1e2a;
-      --border:    #252c3e;
-      --accent:    #f0c040;
-      --accent2:   #e07a30;
-      --text:      #dde3f0;
-      --muted:     #606880;
-      --success:   #3ecf6e;
-      --danger:    #f05050;
-      --mono:      'Fira Code', monospace;
-      --sans:      'Syne', sans-serif;
-    }
-
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-    body {
-      background: var(--bg);
-      color: var(--text);
-      font-family: var(--sans);
-      min-height: 100vh;
-    }
-
-    /* ── layout ── */
-    .app { max-width: 980px; margin: 0 auto; padding: 48px 24px 80px; }
-
-    /* ── header ── */
-    .header { margin-bottom: 48px; position: relative; }
-    .header::before {
-      content: 'XLSX';
-      position: absolute;
-      right: 0; top: 0;
-      font-size: 100px;
-      font-weight: 800;
-      color: #ffffff06;
-      line-height: 1;
-      pointer-events: none;
-      user-select: none;
-    }
-    .tag {
-      display: inline-block;
-      background: #1e1a08;
-      border: 1px solid #50400a;
-      color: var(--accent);
-      font-family: var(--mono);
-      font-size: 10px;
-      letter-spacing: .15em;
-      text-transform: uppercase;
-      padding: 3px 12px;
-      border-radius: 3px;
-      margin-bottom: 14px;
-    }
-    .header h1 {
-      font-size: clamp(28px, 5vw, 48px);
-      font-weight: 800;
-      line-height: 1.05;
-      letter-spacing: -.5px;
-    }
-    .header h1 em { font-style: normal; color: var(--accent); }
-    .header p { margin-top: 10px; color: var(--muted); font-size: 15px; font-weight: 400; }
-
-    /* ── sections ── */
-    .section { margin-bottom: 24px; }
-    .section-label {
-      font-family: var(--mono);
-      font-size: 10px;
-      text-transform: uppercase;
-      letter-spacing: .18em;
-      color: var(--accent);
-      margin-bottom: 16px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .section-label::after {
-      content: '';
-      flex: 1;
-      height: 1px;
-      background: var(--border);
-    }
-
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 28px;
-    }
-
-    /* ── dropzone ── */
-    .dropzone {
-      border: 2px dashed var(--border);
-      border-radius: 10px;
-      padding: 52px 20px;
-      text-align: center;
-      cursor: pointer;
-      transition: border-color .2s, background .2s, transform .15s;
-      position: relative;
-    }
-    .dropzone:hover, .dropzone.over {
-      border-color: var(--accent);
-      background: #1a180a;
-      transform: scale(1.01);
-    }
-    .dropzone input[type="file"] {
-      position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
-    }
-    .drop-icon { font-size: 44px; line-height: 1; margin-bottom: 14px; }
-    .drop-title { font-size: 17px; font-weight: 700; margin-bottom: 6px; }
-    .drop-sub { font-size: 13px; color: var(--muted); font-family: var(--mono); }
-
-    /* ── status ── */
-    .status {
-      display: none;
-      align-items: center;
-      gap: 10px;
-      background: #0b1f13;
-      border: 1px solid #1a4a28;
-      border-radius: 8px;
-      padding: 12px 16px;
-      margin-top: 14px;
-      font-size: 13px;
-      font-family: var(--mono);
-      color: var(--success);
-    }
-    .status.visible { display: flex; }
-    .error-box {
-      display: none;
-      background: #1f0b0b;
-      border: 1px solid #4a1a1a;
-      border-radius: 8px;
-      padding: 12px 16px;
-      margin-top: 12px;
-      font-size: 13px;
-      color: var(--danger);
-      font-family: var(--mono);
-    }
-    .error-box.visible { display: block; }
-
-    /* ── buttons ── */
-    .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      padding: 10px 20px;
-      border-radius: 7px;
-      font-size: 13px;
-      font-weight: 700;
-      font-family: var(--sans);
-      border: none;
-      cursor: pointer;
-      transition: all .15s;
-      text-decoration: none;
-    }
-    .btn:disabled { opacity: .35; cursor: not-allowed; }
-    .btn-yellow { background: var(--accent); color: #0c0e13; }
-    .btn-yellow:hover:not(:disabled) { background: #f5d060; transform: translateY(-2px); }
-    .btn-ghost {
-      background: transparent;
-      color: var(--muted);
-      border: 1px solid var(--border);
-    }
-    .btn-ghost:hover:not(:disabled) { color: var(--text); border-color: #404860; }
-    .btn-red {
-      background: #2a1010;
-      color: var(--danger);
-      border: 1px solid #4a1818;
-    }
-    .btn-red:hover:not(:disabled) { background: #3a1414; }
-
-    /* ── sheet tabs ── */
-    #sheet-tabs {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-bottom: 18px;
-    }
-    .sheet-tab {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      padding: 7px 14px;
-      border-radius: 7px;
-      border: 1px solid var(--border);
-      background: var(--surface2);
-      color: var(--muted);
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-      transition: all .15s;
-    }
-    .sheet-tab:hover { border-color: #404060; color: var(--text); }
-    .sheet-tab.active {
-      background: #1e1a08;
-      border-color: var(--accent);
-      color: var(--accent);
-    }
-    .tab-badge {
-      background: #252010;
-      color: var(--accent2);
-      font-family: var(--mono);
-      font-size: 10px;
-      padding: 1px 7px;
-      border-radius: 99px;
-    }
-    .sheet-tab.active .tab-badge { background: #2a2410; }
-
-    /* ── table ── */
-    .table-wrap {
-      overflow-x: auto;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-    }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    thead th {
-      background: #1a1a0e;
-      color: var(--accent);
-      padding: 10px 14px;
-      text-align: left;
-      font-family: var(--mono);
-      font-size: 10px;
-      text-transform: uppercase;
-      letter-spacing: .08em;
-      white-space: nowrap;
-      border-bottom: 2px solid #363010;
-    }
-    tbody tr:nth-child(even) td { background: #111318; }
-    tbody tr:nth-child(odd) td { background: var(--surface); }
-    tbody tr:hover td { background: #1a1c10 !important; }
-    tbody td {
-      padding: 9px 14px;
-      border-bottom: 1px solid #1a1e28;
-      color: #c8d0e0;
-      white-space: nowrap;
-      font-size: 13px;
-    }
-    tbody tr:last-child td { border-bottom: none; }
-
-    /* ── export info ── */
-    .export-info {
-      color: var(--muted);
-      font-size: 13px;
-      font-family: var(--mono);
-      margin-bottom: 20px;
-      line-height: 1.7;
-    }
-    .export-info code {
-      background: var(--surface2);
-      color: var(--accent);
-      padding: 1px 7px;
-      border-radius: 4px;
-      font-size: 12px;
-    }
-    .demo-preview {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-      margin-bottom: 20px;
-    }
-    .demo-sheet {
-      background: var(--surface2);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 14px;
-    }
-    .demo-sheet-name {
-      font-family: var(--mono);
-      font-size: 10px;
-      color: var(--accent2);
-      text-transform: uppercase;
-      letter-spacing: .1em;
-      margin-bottom: 8px;
-    }
-    .demo-sheet ul {
-      list-style: none;
-      font-size: 12px;
-      color: var(--muted);
-      line-height: 1.8;
-    }
-    .demo-sheet ul li::before { content: '— '; color: var(--border); }
-
-    @media (max-width: 600px) {
-      .demo-preview { grid-template-columns: 1fr; }
-      .header::before { display: none; }
-    }
-
-    /* ── spinner ── */
-    .spinner {
-      display: inline-block;
-      width: 14px; height: 14px;
-      border: 2px solid #333;
-      border-top-color: var(--accent);
-      border-radius: 50%;
-      animation: spin .6s linear infinite;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-
-    /* fade in */
-    @keyframes fadeUp {
-      from { opacity: 0; transform: translateY(12px); }
-      to   { opacity: 1; transform: translateY(0); }
-    }
-    .fade-in { animation: fadeUp .3s ease forwards; }
-  </style>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=Fira+Code:wght@400;500&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
 </head>
+
 <body>
-<div class="app">
+  <div class="app">
 
-  <!-- Header -->
-  <div class="header">
-    <div class="tag">⚡ SheetJS · Vanilla JS · Zero Dependencies</div>
-    <h1>Excel <em>Import</em><br>&amp; <em>Export</em></h1>
-    <p>Read .xlsx / .xls / .csv · Multi-sheet preview · Styled export — no framework needed</p>
-  </div>
-
-  <!-- ── Section 1: Import ── -->
-  <div class="section">
-    <div class="section-label">01 — Import / Read Excel File</div>
-    <div class="card">
-      <div class="dropzone" id="dropzone">
-        <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" />
-        <div class="drop-icon">📂</div>
-        <div class="drop-title">Drop your Excel file here</div>
-        <div class="drop-sub">click to browse &nbsp;·&nbsp; .xlsx · .xls · .csv &nbsp;·&nbsp; multi-sheet</div>
-      </div>
-
-      <div class="status" id="status">
-        <span>✅</span>
-        <span id="status-text"></span>
-      </div>
-      <div class="error-box" id="error-box"></div>
-
-      <div class="btn-row" id="import-actions" style="display:none;">
-        <button class="btn btn-yellow" id="btn-export-imported">⬇ Export Imported Data</button>
-        <button class="btn btn-red" id="btn-clear">🗑 Clear</button>
-      </div>
+    <!-- Header -->
+    <div class="header">
+      <div class="tag">⚡ SheetJS · Vanilla JS · Zero Dependencies</div>
+      <h1>Excel <em>Import</em><br>&amp; <em>Export</em></h1>
+      <p>Read .xlsx / .xls / .csv · Multi-sheet preview · Styled export — no framework needed</p>
     </div>
-  </div>
 
-  <!-- ── Section 2: Sheet Preview ── -->
-  <div class="section" id="preview-section" style="display:none;">
-    <div class="section-label">02 — Sheet Preview</div>
-    <div class="card fade-in">
-      <div id="sheet-tabs"></div>
-      <div class="table-wrap">
-        <table id="preview-table">
-          <thead id="table-head"></thead>
-          <tbody id="table-body"></tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-
-  <!-- ── Section 3: Export ── -->
-  <div class="section">
-    <div class="section-label">03 — Export / Download Excel File</div>
-    <div class="card">
-      <p class="export-info">
-        Demo export with <code>2 sheets</code> · bold headers · auto column widths · custom fill color
-      </p>
-      <div class="demo-preview">
-        <div class="demo-sheet">
-          <div class="demo-sheet-name">📋 Sheet 1 — Employees</div>
-          <ul>
-            <li>ID, Name, Role, Department</li>
-            <li>Satish Sharma — Developer</li>
-            <li>Anjali Verma — Designer</li>
-            <li>Ravi Kumar — Manager</li>
-          </ul>
+    <!-- ── Section 1: Import ── -->
+    <div class="section">
+      <div class="section-label">01 — Import / Read Excel File</div>
+      <div class="card">
+        <div class="dropzone" id="dropzone">
+          <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" />
+          <div class="drop-icon">📂</div>
+          <div class="drop-title">Drop your Excel file here</div>
+          <div class="drop-sub">click to browse &nbsp;·&nbsp; .xlsx · .xls · .csv &nbsp;·&nbsp; multi-sheet</div>
         </div>
-        <div class="demo-sheet">
-          <div class="demo-sheet-name">📋 Sheet 2 — Projects</div>
-          <ul>
-            <li>ProjectID, Title, Status, Budget</li>
-            <li>P001 — School Portal — Live</li>
-            <li>P002 — Finance Ledger — WIP</li>
-            <li>P003 — Mobile App — Plan</li>
-          </ul>
+
+        <div class="status" id="status">
+          <span>✅</span>
+          <span id="status-text"></span>
+        </div>
+        <div class="error-box" id="error-box"></div>
+
+        <div class="btn-row" id="import-actions" style="display:none;">
+          <button class="btn btn-yellow" id="btn-export-imported">⬇ Export Imported Data</button>
+          <button class="btn btn-red" id="btn-clear">🗑 Clear</button>
         </div>
       </div>
-      <button class="btn btn-yellow" id="btn-export-demo">⬇ Download Demo Export</button>
     </div>
+
+    <!-- ── Section 2: Sheet Preview ── -->
+    <div class="section" id="preview-section" style="display:none;">
+      <div class="section-label">02 — Sheet Preview</div>
+      <div class="card fade-in">
+        <div id="sheet-tabs"></div>
+        <div class="table-wrap">
+          <table id="preview-table">
+            <thead id="table-head"></thead>
+            <tbody id="table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Section 3: Export ── -->
+    <div class="section">
+      <div class="section-label">03 — Export / Download Excel File</div>
+      <div class="card">
+        <p class="export-info">
+          Demo export with <code>2 sheets</code> · bold headers · auto column widths · custom fill color
+        </p>
+        <div class="demo-preview">
+          <div class="demo-sheet">
+            <div class="demo-sheet-name">📋 Sheet 1 — Employees</div>
+            <ul>
+              <li>ID, Name, Role, Department</li>
+              <li>Satish Sharma — Developer</li>
+              <li>Anjali Verma — Designer</li>
+              <li>Ravi Kumar — Manager</li>
+            </ul>
+          </div>
+          <div class="demo-sheet">
+            <div class="demo-sheet-name">📋 Sheet 2 — Projects</div>
+            <ul>
+              <li>ProjectID, Title, Status, Budget</li>
+              <li>P001 — School Portal — Live</li>
+              <li>P002 — Finance Ledger — WIP</li>
+              <li>P003 — Mobile App — Plan</li>
+            </ul>
+          </div>
+        </div>
+        <button class="btn btn-yellow" id="btn-export-demo">⬇ Download Demo Export</button>
+      </div>
+    </div>
+
   </div>
 
-</div>
-
-<script>
-// ─── State ────────────────────────────────────────────────────────────────────
-let parsedSheets = [];   // [{ name, data: [{...}] }]
-let activeSheetIdx = 0;
-let importedFileName = '';
-
-// ─── Demo data ────────────────────────────────────────────────────────────────
-const DEMO_SHEETS = [
-  {
-    name: 'Employees',
-    data: [
-      { ID: 1, Name: 'Satish Sharma',  Role: 'Developer',   Department: 'Engineering', Salary: 85000 },
-      { ID: 2, Name: 'Anjali Verma',   Role: 'Designer',    Department: 'Product',     Salary: 72000 },
-      { ID: 3, Name: 'Ravi Kumar',     Role: 'Manager',     Department: 'Operations',  Salary: 95000 },
-      { ID: 4, Name: 'Priya Singh',    Role: 'QA Engineer', Department: 'Engineering', Salary: 68000 },
-    ]
-  },
-  {
-    name: 'Projects',
-    data: [
-      { ProjectID: 'P001', Title: 'School Portal',   Status: 'Live',        Budget: 120000 },
-      { ProjectID: 'P002', Title: 'Finance Ledger',  Status: 'In Progress', Budget: 45000  },
-      { ProjectID: 'P003', Title: 'Mobile App',      Status: 'Planning',    Budget: 80000  },
-    ]
-  }
-];
-
-// ─── Utility: Export workbook ─────────────────────────────────────────────────
-function exportToExcel(sheets, filename) {
-  const wb = XLSX.utils.book_new();
-
-  sheets.forEach(({ name, data }) => {
-    if (!data.length) return;
-
-    const ws = XLSX.utils.json_to_sheet(data);
-
-    // Auto-fit column widths
-    const keys = Object.keys(data[0]);
-    ws['!cols'] = keys.map(key => ({
-      wch: Math.max(key.length, ...data.map(r => String(r[key] ?? '').length)) + 2
-    }));
-
-    // Bold + styled header row
-    const range = XLSX.utils.decode_range(ws['!ref']);
-    for (let C = range.s.c; C <= range.e.c; C++) {
-      const addr = XLSX.utils.encode_cell({ r: 0, c: C });
-      if (ws[addr]) {
-        ws[addr].s = {
-          font:      { bold: true, color: { rgb: 'FFFFFF' } },
-          fill:      { fgColor: { rgb: '1A1A0E' } },
-          alignment: { horizontal: 'center' }
-        };
-      }
-    }
-
-    XLSX.utils.book_append_sheet(wb, ws, name);
-  });
-
-  XLSX.writeFile(wb, filename);
-}
-
-// ─── Utility: Render table ────────────────────────────────────────────────────
-function renderTable(sheet) {
-  const thead = document.getElementById('table-head');
-  const tbody = document.getElementById('table-body');
-
-  if (!sheet || !sheet.data.length) {
-    thead.innerHTML = '';
-    tbody.innerHTML = '<tr><td style="color:#606880;padding:20px">No data</td></tr>';
-    return;
-  }
-
-  const headers = Object.keys(sheet.data[0]);
-
-  thead.innerHTML = '<tr>' + headers.map(h => `<th>${h}</th>`).join('') + '</tr>';
-
-  tbody.innerHTML = sheet.data.map((row, i) =>
-    `<tr class="${i % 2 === 0 ? 'even' : 'odd'}">` +
-    headers.map(h => `<td>${row[h] ?? ''}</td>`).join('') +
-    '</tr>'
-  ).join('');
-}
-
-// ─── Utility: Render tabs ─────────────────────────────────────────────────────
-function renderTabs() {
-  const tabsEl = document.getElementById('sheet-tabs');
-  tabsEl.innerHTML = parsedSheets.map((s, i) =>
-    `<button class="sheet-tab ${i === activeSheetIdx ? 'active' : ''}" data-idx="${i}">
-      📋 ${s.name}
-      <span class="tab-badge">${s.data.length} rows</span>
-    </button>`
-  ).join('');
-
-  tabsEl.querySelectorAll('.sheet-tab').forEach(btn => {
-    btn.addEventListener('click', () => {
-      activeSheetIdx = parseInt(btn.dataset.idx);
-      renderTabs();
-      renderTable(parsedSheets[activeSheetIdx]);
-    });
-  });
-}
-
-// ─── Read file ────────────────────────────────────────────────────────────────
-async function readFile(file) {
-  showError('');
-  showStatus('');
-
-  try {
-    const buffer = await file.arrayBuffer();
-    const wb = XLSX.read(buffer, { type: 'array', cellStyles: true });
-
-    parsedSheets = wb.SheetNames.map(name => {
-      const ws = wb.Sheets[name];
-      const data = XLSX.utils.sheet_to_json(ws, { defval: '' });
-      return { name, data };
-    });
-
-    importedFileName = file.name;
-    activeSheetIdx = 0;
-
-    // Update UI
-    showStatus(`${file.name} — ${parsedSheets.length} sheet${parsedSheets.length > 1 ? 's' : ''} loaded`);
-    document.getElementById('import-actions').style.display = 'flex';
-    document.getElementById('preview-section').style.display = 'block';
-
-    renderTabs();
-    renderTable(parsedSheets[0]);
-
-  } catch (err) {
-    showError('⚠️ Failed to read file. Make sure it\'s a valid .xlsx, .xls, or .csv.');
-    console.error(err);
-  }
-}
-
-// ─── UI helpers ───────────────────────────────────────────────────────────────
-function showStatus(msg) {
-  const el = document.getElementById('status');
-  const txt = document.getElementById('status-text');
-  if (msg) { txt.textContent = msg; el.classList.add('visible'); }
-  else { el.classList.remove('visible'); }
-}
-function showError(msg) {
-  const el = document.getElementById('error-box');
-  el.textContent = msg;
-  msg ? el.classList.add('visible') : el.classList.remove('visible');
-}
-
-// ─── Event: File input ────────────────────────────────────────────────────────
-document.getElementById('fileInput').addEventListener('change', e => {
-  if (e.target.files[0]) readFile(e.target.files[0]);
-});
-
-// ─── Event: Drag & Drop ───────────────────────────────────────────────────────
-const dropzone = document.getElementById('dropzone');
-dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('over'); });
-dropzone.addEventListener('dragleave', () => dropzone.classList.remove('over'));
-dropzone.addEventListener('drop', e => {
-  e.preventDefault();
-  dropzone.classList.remove('over');
-  const file = e.dataTransfer.files[0];
-  if (file) readFile(file);
-});
-
-// ─── Event: Export imported ───────────────────────────────────────────────────
-document.getElementById('btn-export-imported').addEventListener('click', () => {
-  const name = importedFileName.replace(/\.[^/.]+$/, '') + '-export.xlsx';
-  exportToExcel(parsedSheets, name);
-});
-
-// ─── Event: Export demo ───────────────────────────────────────────────────────
-document.getElementById('btn-export-demo').addEventListener('click', () => {
-  exportToExcel(DEMO_SHEETS, 'demo-export.xlsx');
-});
-
-// ─── Event: Clear ─────────────────────────────────────────────────────────────
-document.getElementById('btn-clear').addEventListener('click', () => {
-  parsedSheets = [];
-  importedFileName = '';
-  activeSheetIdx = 0;
-  showStatus('');
-  showError('');
-  document.getElementById('import-actions').style.display = 'none';
-  document.getElementById('preview-section').style.display = 'none';
-  document.getElementById('fileInput').value = '';
-});
-</script>
+  <script src="app.js"></script>
 </body>
+
 </html>
